@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { token: localStorage.getItem('crmaddis_token'), user: null, clients: [], tasks: [], view: 'dashboard', modalType: null, editingId: null, setupMode: false };
+const state = { token: localStorage.getItem('crmaddis_token'), user: null, clients: [], tasks: [], view: 'dashboard', modalType: null, editingId: null, setupMode: false, registerMode: false };
 const labels = { pending: 'Pendiente', in_progress: 'En progreso', completed: 'Completada', active: 'Activo', inactive: 'Inactivo', prospect: 'Prospecto', high: 'Alta', medium: 'Media', low: 'Baja' };
 const api = async (url, options = {}) => {
   const response = await fetch('/api' + url, {
@@ -21,15 +21,34 @@ function dateLabel(value) {
   return new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short' }).format(d);
 }
 function fullDate(value) { return new Intl.DateTimeFormat('es-AR', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(value); }
-function showAuth(setup) {
-  state.setupMode = setup;
+function showAuth(_setup = false) {
+  state.registerMode = false;
   $('#authScreen').classList.remove('hidden'); $('#appShell').classList.add('hidden');
-  $('#nameField').classList.toggle('hidden', !setup); $('#setupField').classList.toggle('hidden', !setup);
-  $('#authTitle').textContent = setup ? 'Configurá tu espacio' : 'Bienvenido de nuevo';
-  $('#authSubtitle').textContent = setup ? 'Creá el usuario administrador para comenzar.' : 'Ingresá para continuar con tus proyectos.';
-  $('#authSubmit').innerHTML = setup ? 'Crear administrador <span>→</span>' : 'Ingresar <span>→</span>';
-  $('#authPassword').autocomplete = setup ? 'new-password' : 'current-password';
+  $('#nameField').classList.add('hidden'); $('#setupField').classList.add('hidden');
+  $('#authTitle').textContent = 'Bienvenido de nuevo';
+  $('#authSubtitle').textContent = 'Ingresá para continuar con tus proyectos.';
+  $('#authSubmit').innerHTML = 'Ingresar <span>→</span>';
+  $('#authPassword').autocomplete = 'current-password';
+  $('#authPassword').setAttribute('minlength','8');
+  $('#authSwitchText').innerHTML = '¿Todavía no tenés cuenta? <button type="button" id="authSwitchBtn">Crear cuenta</button>';
 }
+function toggleAuthMode() {
+  state.registerMode = !state.registerMode;
+  const registering = state.registerMode;
+  $('#nameField').classList.toggle('hidden', !registering);
+  $('#setupField').classList.add('hidden');
+  $('#authName').required = registering;
+  $('#authTitle').textContent = registering ? 'Creá tu cuenta' : 'Bienvenido de nuevo';
+  $('#authSubtitle').textContent = registering ? 'Tu espacio de trabajo, privado y listo para organizarte.' : 'Ingresá para continuar con tus proyectos.';
+  $('#authSubmit').innerHTML = registering ? 'Crear cuenta <span>→</span>' : 'Ingresar <span>→</span>';
+  $('#authPassword').autocomplete = registering ? 'new-password' : 'current-password';
+  $('#authSwitchText').innerHTML = registering ? '¿Ya tenés cuenta? <button type="button" id="authSwitchBtn">Iniciar sesión</button>' : '¿Todavía no tenés cuenta? <button type="button" id="authSwitchBtn">Crear cuenta</button>';
+  $('#authError').textContent = '';
+}
+$('#authSwitchText').addEventListener('click', e => {
+  if (e.target.closest('#authSwitchBtn')) toggleAuthMode();
+});
+
 async function init() {
   $('#todayLabel').textContent = fullDate(new Date());
   try {
@@ -60,9 +79,10 @@ function logout(show = true) {
 }
 $('#authForm').addEventListener('submit', async e => {
   e.preventDefault(); $('#authError').textContent = '';
+  const registering = state.registerMode;
   const body = { email: $('#authEmail').value, password: $('#authPassword').value };
-  const url = state.setupMode ? '/auth/setup' : '/auth/login';
-  if (state.setupMode) Object.assign(body, { name: $('#authName').value, setupToken: $('#setupToken').value });
+  if (registering) body.name = $('#authName').value;
+  const url = registering ? '/auth/register' : '/auth/login';
   try {
     const result = await api(url, { method:'POST', body:JSON.stringify(body) });
     state.token = result.token; localStorage.setItem('crmaddis_token', result.token); await loadApp();
