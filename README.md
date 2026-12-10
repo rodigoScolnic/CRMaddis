@@ -1,36 +1,34 @@
 # CRMaddis
 
-CRM liviano para administrar clientes, tareas y fechas de entrega. Stack: Node.js, Express y PostgreSQL; frontend responsive en HTML/CSS/JavaScript.
+CRM multiusuario para administrar clientes, tareas y fechas de entrega. Stack: Node.js, Express y PostgreSQL; frontend responsive en HTML/CSS/JavaScript.
 
 ## Funcionalidades
+- Registro público e inicio de sesión con email y contraseña.
+- Espacio privado por usuario: cada cuenta accede exclusivamente a sus clientes, tareas y métricas.
 - Panel con métricas, tareas pendientes, vencidas y próximas entregas.
 - Clientes: alta, edición, búsqueda y eliminación protegida ante tareas vinculadas.
 - Tareas: alta, edición, asignación a cliente, prioridad, estado, vencimiento y marcado rápido como completada.
-- Autenticación con JWT y contraseñas hasheadas con bcrypt.
-- API REST validada y persistencia PostgreSQL.
+- Contraseñas hasheadas con bcrypt y sesiones JWT.
 
-## Requisitos
-Node.js 20+ y PostgreSQL 14+.
-
-## Configuración
-1. Copiar `.env.example` a `.env` y completar `DATABASE_URL`, `JWT_SECRET` y `SETUP_TOKEN`.
+## Requisitos y configuración
+1. Copiar `.env.example` a `.env` y completar `DATABASE_URL` y `JWT_SECRET`.
 2. Ejecutar `npm install`.
 3. Crear la base PostgreSQL y ejecutar `npm run db:init`.
-4. Ejecutar `npm run dev`.
-5. Abrir http://localhost:3000. En la primera ejecución, crear el usuario administrador desde la pantalla de configuración inicial usando el `SETUP_TOKEN`.
+4. Ejecutar `npm run dev` y abrir http://localhost:3000.
+5. Cualquier persona puede crear su cuenta desde la pantalla de acceso.
 
 ## API
-- `POST /api/auth/setup` (solo si todavía no hay usuarios)
+- `POST /api/auth/register`
 - `POST /api/auth/login`
 - `GET /api/auth/me`
 - `GET|POST|PUT|DELETE /api/clients`
 - `GET|POST|PUT|PATCH|DELETE /api/tasks`
 - `GET /api/dashboard`
 
-Todas las rutas salvo health y autenticación requieren Bearer JWT.
+Todas las rutas salvo health y autenticación requieren Bearer JWT. Las consultas de clientes, tareas y dashboard están limitadas al usuario autenticado.
 
 ## Deploy en Render
-Crear un Web Service desde este repositorio y una instancia PostgreSQL. Configurar `DATABASE_URL` con la Internal Database URL, `JWT_SECRET` y `SETUP_TOKEN`. Build: `npm install`; Start: `npm start`. El servidor ejecuta migraciones idempotentes al iniciar.
+Crear un Web Service desde este repositorio y configurar `DATABASE_URL` y `JWT_SECRET`. Build: `npm install`; Start: `npm start`. Al iniciar, el servidor agrega las columnas de propiedad y asigna los registros existentes al primer usuario, conservando sus datos.
 
 ## Seguridad
-No subir el archivo `.env`. Usar secretos largos y únicos. El endpoint de configuración inicial se deshabilita automáticamente cuando ya existe un usuario.
+No subir el archivo `.env`. Usar secretos largos y únicos. El registro valida email y contraseña, aplica hash bcrypt y evita emails duplicados.
