@@ -1,8 +1,6 @@
 const { Pool } = require('pg');
 
-if (!process.env.DATABASE_URL) {
-  throw new Error('Falta DATABASE_URL. Configurá la conexión a PostgreSQL en el entorno.');
-}
+if (!process.env.DATABASE_URL) throw new Error('Falta DATABASE_URL. Configurá la conexión a PostgreSQL en el entorno.');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -45,10 +43,37 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE clients ADD COLUMN IF NOT EXISTS user_id BIGINT;
+    ALTER TABLE tasks ADD COLUMN IF NOT EXISTS user_id BIGINT;
+
+    UPDATE clients SET user_id = (SELECT id FROM users ORDER BY id LIMIT 1) WHERE user_id IS NULL
+      AND EXISTS (SELECT 1 FROM users);
+    UPDATE tasks SET user_id = (SELECT id FROM users ORDER BY id LIMIT 1) WHERE user_id IS NULL
+      AND EXISTS (SELECT 1 FROM users);
+
+    DO $$
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'clients_user_id_fkey') THEN
+        ALTER TABLE clients ADD CONSTRAINT clients_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'tasks_user_id_fkey') THEN
+        ALTER TABLE tasks ADD CONSTRAINT tasks_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'clients_user_id_not_null') THEN
+        ALTER TABLE clients ADD CONSTRAINT clients_user_id_not_null CHECK (user_id IS NOT NULL) NOT VALID;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'tasks_user_id_not_null') THEN
+        ALTER TABLE tasks ADD CONSTRAINT tasks_user_id_not_null CHECK (user_id IS NOT NULL) NOT VALID;
+      END IF;
+    END $$;
+
     CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);
     CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
     CREATE INDEX IF NOT EXISTS idx_tasks_client_id ON tasks(client_id);
     CREATE INDEX IF NOT EXISTS idx_clients_name ON clients(name);
+    CREATE INDEX IF NOT EXISTS idx_clients_user_id ON clients(user_id);
+    CREATE INDEX IF NOT EXISTS idx_tasks_user_id ON tasks(user_id);
   `);
 }
 
